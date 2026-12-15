@@ -43,6 +43,13 @@ export class WideEvent {
     return this
   }
 
+  /**
+   * The value set so far under a top-level `key`
+   */
+  get(key: string): unknown {
+    return this.#fields[key]
+  }
+
   append(key: string, item: unknown, options: AppendOptions = {}) {
     const list = this.#fields[key]
     const items = Array.isArray(list) ? list : []

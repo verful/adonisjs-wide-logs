@@ -1,5 +1,6 @@
 import { tracingChannel } from 'node:diagnostics_channel'
 
+import { dispatchedBy } from './dispatched_by.ts'
 import { runtime } from './runtime.ts'
 import type { WideEvent } from './wide_event.ts'
 
@@ -12,6 +13,7 @@ import type { WideEvent } from './wide_event.ts'
 interface JobData {
   id: string
   name: string
+  traceContext?: Record<string, string>
 }
 
 interface ExecuteMessage {
@@ -40,8 +42,9 @@ const DISPATCHES_LISTED = 20
  * `job.progress` snapshots while it runs and `job.finished` when it ends.
  * The job runs with its event as the current one, so app code adds context
  * with `wideEvents` as it does in a request. A dispatch from inside a unit
- * of work is listed on that work's `jobs_dispatched`. Returns a function
- * that stops all of it
+ * of work is listed on that work's `jobs_dispatched`, and the job's event
+ * names that work in `dispatched_by`. Returns a function that stops all of
+ * it
  */
 export function instrumentQueue(options: { progressInterval: number }) {
   const execute = tracingChannel('boringqueue.job.execute')
@@ -49,8 +52,15 @@ export function instrumentQueue(options: { progressInterval: number }) {
   const running = new WeakMap<object, { event: WideEvent; timer: NodeJS.Timeout }>()
   const dispatchers = new WeakMap<object, WideEvent>()
 
+  /**
+   * The queue's id of the job behind each job event. Kept here because an
+   * event's `job` section may be the app's own (a job board's job)
+   */
+  const jobIds = new WeakMap<WideEvent, string>()
+
   const openJob = (message: object) => {
     const { job, queue } = message as ExecuteMessage
+    const dispatcher = dispatchedBy.read(job)
     const event = runtime.open({
       event: 'job.finished',
       job: {
@@ -63,7 +73,9 @@ export function instrumentQueue(options: { progressInterval: number }) {
             queued_ms: Math.max(0, job.acquiredAt - job.createdAt),
           }),
       },
+      ...(dispatcher && { dispatched_by: dispatcher }),
     })
+    jobIds.set(event, job.id)
     runtime.emitRunning(event, 'job.started')
     const timer = setInterval(
       () => runtime.emitRunning(event, 'job.progress'),
@@ -102,9 +114,17 @@ export function instrumentQueue(options: { progressInterval: number }) {
   const dispatchHandlers = {
     start(message: object) {
       const event = runtime.current()
-      if (event) {
-        dispatchers.set(message, event)
+      if (!event) {
+        return
       }
+      dispatchers.set(message, event)
+      dispatchedBy.write((message as DispatchMessage).jobs, {
+        event: event.get('event'),
+        request_id: event.get('request_id'),
+        job_id: jobIds.get(event),
+        trace_id: event.get('trace_id'),
+        span_id: event.get('span_id'),
+      })
     },
     end() {},
     asyncStart() {},
