@@ -46,7 +46,9 @@ are installed.
   `request_id`.
 - **`job.started`**, **`job.progress`** (every 30 s) and **`job.finished`**
   for each queue job: id, name, queue, attempt, time queued, status. Jobs a
-  request or job dispatches are listed on its `jobs_dispatched`.
+  request or job dispatches are listed on its `jobs_dispatched`, and each of
+  those jobs names it in `dispatched_by` (see
+  [Following work into its jobs](#following-work-into-its-jobs)).
 - Every record carries `role` (`web`, `worker`, `console`, `test`), and every
   event carries `trace_id`/`span_id` when an OpenTelemetry span is active.
 
@@ -83,6 +85,34 @@ await wideEvents.run('promo.processed', { message: { id } }, async () => {
 
 `wideEvents.discard()` writes nothing for the current unit (a polling tick
 that found nothing).
+
+## Following work into its jobs
+
+A job dispatched from inside a request, a job or a `wideEvents.run` carries
+its dispatcher on all three of its events, in whichever process runs it:
+
+```json
+{
+  "event": "job.started",
+  "job": { "id": "8a908515-…", "name": "SendReceiptJob" },
+  "dispatched_by": { "event": "http.request", "request_id": "req-42" }
+}
+```
+
+- `event`: the name of the dispatcher's event (`http.request`, `job.finished`
+  or the name given to `wideEvents.run`).
+- `request_id`: when a request dispatched the job. Search
+  `dispatched_by.request_id` for every job a request started.
+- `job_id`: when a job dispatched it, that job's `job.id`. Follow it from job
+  to job back to the request.
+- `trace_id` and `span_id`: the dispatcher's own, when its event has them.
+
+A job nothing dispatched, such as one the scheduler starts, has no
+`dispatched_by`. There is nothing to configure and OpenTelemetry is not
+needed: the dispatcher is stored with the job under the
+`wide-logs-dispatched-by` key of its `traceContext`, beside the keys the
+queue's own tracing keeps there. Each value is cut to 256 characters, since a
+request id can be whatever a client sent as `x-request-id`.
 
 ## Configuration
 

@@ -29,6 +29,8 @@ ESM, TypeScript, published to npm by CI.
     rule, path redaction. The middleware and `ExceptionHandler` only call it.
   - `queue.ts` reads `@boringnode/queue`'s tracing channels by name, with its
     own message types, so it imports neither the queue nor its types.
+  - `dispatched_by.ts` owns how a job's dispatcher travels with the job: the
+    `traceContext` key, the fields, and the check on what is read back.
   - `sink.ts`: `LoggerSink` (production) and `FakeSink` (`wideEvents.fake()`).
 - `stubs/`: `.stub` templates for `configure`. `stubs/main.ts` exports their root.
 - `tests/unit/`: Japa specs (`*.spec.ts`). `tests/helpers/app.ts` boots a test app.
