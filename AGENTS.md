@@ -82,6 +82,8 @@ Conventional Commits, enforced by commitlint in the `commit-msg` hook and in CI.
 - `type(scope): subject`, imperative, lowercase, no final period, at most 72
   characters. Body wrapped at 72, says what changed and why.
 - Every push to `main` runs semantic-release (`.github/workflows/release.yml`).
+  It publishes through npm trusted publishing, with no npm token: npmjs.com
+  trusts that workflow file by name, so do not rename it.
   `feat` publishes a minor, `fix` and `perf` a patch, `!` or
   `BREAKING CHANGE:` a major. `chore`, `ci`, `docs`, `build`, `test`, `refactor`
   and `style` publish nothing.
