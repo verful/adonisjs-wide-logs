@@ -35,10 +35,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm checks
       - run: pnpm build
-      # Publishes through npm trusted publishing (OIDC) once it is set up
-      # for the package on npmjs.com. Until then NPM_TOKEN is used.
+      # Publishes through npm trusted publishing (OIDC): npmjs.com trusts
+      # this repository and this workflow file by name, so there is no npm
+      # token. Renaming the file means updating the trusted publisher there.
       - name: Semantic Release
         run: pnpm exec semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
